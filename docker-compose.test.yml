@@ -1,0 +1,7 @@
+# Test/demo overlay: switches on the /api/test/* endpoints used by TransactionTest.
+# The image itself (Dockerfile CMD) never enables them.
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+services:
+  library-jakarta:
+    command: ["/opt/jboss/wildfly/bin/standalone.sh", "-b", "0.0.0.0", "-bmanagement", "0.0.0.0",
+              "-c", "standalone-full.xml", "-Dlibrary.test-endpoints=true"]

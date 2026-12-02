@@ -1,0 +1,25 @@
+# One-time server configuration for Lab 3 (offline: no running server needed).
+# Run from the jakarta/ folder AFTER `mvn package` (which copies the driver to target/wildfly/):
+#   $WILDFLY_HOME/bin/jboss-cli.sh --file=wildfly/configure.cli
+# The Dockerfile runs the same script at image build time. Safe to run twice.
+embed-server --server-config=standalone-full.xml --std-out=echo
+
+# 1) PostgreSQL driver as a server module + the JTA datasource java:jboss/datasources/LibraryDS.
+#    Server-side (not @DataSourceDefinition) so the pool validates connections: after
+#    `docker compose restart postgres` a dead connection is detected and replaced, instead of
+#    being handed out forever ("This connection has been closed." -> 500 on every request).
+#    ${env.DB_HOST:localhost}: localhost for WildFly started by IntelliJ, "postgres" in Compose.
+if (outcome != success) of /subsystem=datasources/jdbc-driver=postgresql:read-resource
+    module add --name=org.postgresql --resources=target/wildfly/postgresql.jar --dependencies=java.se,jakarta.transaction.api
+    /subsystem=datasources/jdbc-driver=postgresql:add(driver-name=postgresql, driver-module-name=org.postgresql, driver-xa-datasource-class-name=org.postgresql.xa.PGXADataSource)
+end-if
+if (outcome != success) of /subsystem=datasources/data-source=LibraryDS:read-resource
+    data-source add --name=LibraryDS --jndi-name=java:jboss/datasources/LibraryDS --driver-name=postgresql --connection-url=jdbc:postgresql://${env.DB_HOST:localhost}:5432/library --user-name=library --password=library --max-pool-size=20 --validate-on-match=true --background-validation=false --valid-connection-checker-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLValidConnectionChecker --exception-sorter-class-name=org.jboss.jca.adapters.jdbc.extensions.postgres.PostgreSQLExceptionSorter
+end-if
+
+# 2) Jakarta Security: trust the identity returned by our own IdentityStore (InMemoryUserStore)
+#    instead of re-checking it against Elytron's ApplicationDomain (which would give
+#    "ELY01177: Authorization failed" -> 500 for every valid login).
+/subsystem=undertow/application-security-domain=other:write-attribute(name=integrated-jaspi, value=false)
+
+stop-embedded-server

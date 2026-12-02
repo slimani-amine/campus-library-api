@@ -1,5 +1,24 @@
 services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: library
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: library
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U library"]
+      interval: 5s
+      retries: 10
+
   library-jakarta:
     build: ./jakarta
-    ports:
-      - "8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_HOST: postgres
+      LIBRARY_USERS_FILE: /opt/jboss/library-users.properties
+    volumes:
+      # Local passwords, never in Git: cp users.example.properties users.local.properties
+      - ./users.local.properties:/opt/jboss/library-users.properties:ro
+    ports: ["8080:8080", "9990:9990"]

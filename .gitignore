@@ -3,3 +3,7 @@ bin/
 obj/
 target/
 .DS_Store
+# Local passwords for the in-memory identity store (Lab 3)
+users.local.properties
+# IntelliJ HTTP Client secrets (Lab 3)
+http-client.private.env.json

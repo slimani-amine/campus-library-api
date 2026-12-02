@@ -44,7 +44,7 @@ public class MemberResource {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response create(@NotNull @Valid NewMember member, @Context UriInfo uriInfo) {
         Member created = service.create(member);
-        URI location = uriInfo.getAbsolutePathBuilder().path(String.valueOf(created.id())).build();
+        URI location = uriInfo.getAbsolutePathBuilder().path(String.valueOf(created.getId())).build();
         return Response.created(location).entity(created).build();
     }
 }

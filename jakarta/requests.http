@@ -1,47 +1,53 @@
 ### Manual calls for the Library API (IntelliJ HTTP Client).
-# WildFly from IntelliJ deploys at /library. With Docker (ROOT.war) use http://localhost:8080/api
-@base = http://localhost:8080/library/api
+# Pick the environment in the editor toolbar: "wildfly" (IntelliJ, /library) or "docker" (/api).
+# Passwords come from http-client.private.env.json (git-ignored; copy the .example file).
+# IntelliJ encodes "Basic user password" to base64 itself.
 
-### List books
+### List books (public)
 GET {{base}}/books
 
-### Get one book
+### Get one book (public)
 GET {{base}}/books/1
 
-### Create a book (201 + Location)
+### Create a book without credentials (401 + WWW-Authenticate)
 POST {{base}}/books
 Content-Type: application/json
+
+{ "title": "Clean Code", "author": "Robert C. Martin", "isbn": "9780132350884" }
+
+### Create a book as student (403: MEMBER is not STAFF)
+POST {{base}}/books
+Content-Type: application/json
+Authorization: Basic student {{studentPassword}}
+
+{ "title": "Clean Code", "author": "Robert C. Martin", "isbn": "9780132350884" }
+
+### Create a book as librarian (201 + Location)
+POST {{base}}/books
+Content-Type: application/json
+Authorization: Basic librarian {{librarianPassword}}
 
 { "title": "Clean Code", "author": "Robert C. Martin", "isbn": "9780132350884" }
 
 ### Create a book with a blank title (400, problem+json with errors)
 POST {{base}}/books
 Content-Type: application/json
+Authorization: Basic librarian {{librarianPassword}}
 
 { "title": " ", "author": "Nobody", "isbn": "123" }
 
-### Broken JSON (400, problem+json)
-POST {{base}}/books
-Content-Type: application/json
-
-{ "title":
-
-### Wrong Content-Type (415, problem+json)
-POST {{base}}/books
-Content-Type: text/plain
-
-hello
-
-### Update a book
+### Update a book (librarian)
 PUT {{base}}/books/1
 Content-Type: application/json
+Authorization: Basic librarian {{librarianPassword}}
 
 { "title": "Clean Code (2nd ed.)", "author": "Robert C. Martin", "isbn": "9780132350884" }
 
-### Delete a book (204)
+### Delete a book (librarian, 204)
 DELETE {{base}}/books/1
+Authorization: Basic librarian {{librarianPassword}}
 
-### List members
+### List members (public)
 GET {{base}}/members
 
 ### Create a member
@@ -50,11 +56,34 @@ Content-Type: application/json
 
 { "name": "Ada Lovelace", "email": "ada@campus.edu" }
 
-### Borrow a book (201)
+### Borrow a book as student (201; Run window: LoanEvents sent -> LoanEventListener received -> e-mail isVirtual()=true)
 POST {{base}}/loans
 Content-Type: application/json
+Authorization: Basic student {{studentPassword}}
 
 { "bookId": 1, "memberId": 1 }
 
-### Return a loan (200)
+### Return a loan as student (200 if the student borrowed it, 403 otherwise)
 POST {{base}}/loans/1/return
+Authorization: Basic student {{studentPassword}}
+
+### Return a loan as librarian (STAFF may return anyone's loan)
+POST {{base}}/loans/1/return
+Authorization: Basic librarian {{librarianPassword}}
+
+### --- Rollback / JMS experiments (need -Dlibrary.test-endpoints=true) ---
+
+### Fail after setAvailable(false): 500, book stays available
+POST {{base}}/test/borrow-with-fault?bookId=1&memberId=1&fault=UNCHECKED_AFTER_BOOK_UPDATE
+
+### Checked exception, default rules: 500, but the book update is COMMITTED
+POST {{base}}/test/borrow-with-fault?bookId=1&memberId=1&fault=CHECKED_AFTER_BOOK_UPDATE
+
+### Checked exception with rollbackOn: 500, rolled back
+POST {{base}}/test/borrow-with-fault?bookId=1&memberId=1&fault=CHECKED_AFTER_BOOK_UPDATE&rollbackOn=true
+
+### Fail after the JMS send: Run window shows "sent" but never "received"
+POST {{base}}/test/borrow-with-fault?bookId=1&memberId=1&fault=UNCHECKED_AFTER_EVENT
+
+### What the listener received
+GET {{base}}/test/loan-events

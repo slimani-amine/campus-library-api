@@ -2,27 +2,30 @@ package edu.campus.library;
 
 import org.junit.jupiter.api.Test;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
+import static edu.campus.library.Api.LIBRARIAN;
+import static edu.campus.library.Api.STUDENT;
+import static edu.campus.library.Api.assertProblemJson;
+import static edu.campus.library.Api.borrow;
+import static edu.campus.library.Api.createBook;
+import static edu.campus.library.Api.createMember;
+import static edu.campus.library.Api.get;
+import static edu.campus.library.Api.idOf;
+import static edu.campus.library.Api.post;
+import static edu.campus.library.Api.request;
+import static edu.campus.library.Api.send;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-// Needs a running server: mvn test -Dapi.base=http://localhost:8080/library (IntelliJ)
-// or -Dapi.base=http://localhost:8080 (Docker).
+// The 8 contract tests of Lab 2. Since Lab 3 they send credentials: books are changed by the
+// librarian (STAFF), loans are made and returned by the student (MEMBER).
 class LibraryApiTest {
-
-    private static final String BASE = System.getProperty("api.base", "http://localhost:8080");
-    private static final HttpClient CLIENT = HttpClient.newHttpClient();
-    private static final Pattern ID = Pattern.compile("\"id\"\\s*:\\s*(\\d+)");
 
     @Test
     void createValidBookReturns201AndLocation() throws Exception {
-        HttpResponse<String> response = post("/api/books",
+        HttpResponse<String> response = post(LIBRARIAN, "/api/books",
                 "{\"title\":\"Dune\",\"author\":\"Frank Herbert\",\"isbn\":\"9780441172719\"}");
 
         assertEquals(201, response.statusCode());
@@ -34,7 +37,7 @@ class LibraryApiTest {
 
     @Test
     void blankTitleReturns400WithProblemDetails() throws Exception {
-        HttpResponse<String> response = post("/api/books",
+        HttpResponse<String> response = post(LIBRARIAN, "/api/books",
                 "{\"title\":\"  \",\"author\":\"Someone\",\"isbn\":\"9780441172719\"}");
 
         assertEquals(400, response.statusCode());
@@ -55,7 +58,7 @@ class LibraryApiTest {
     void deleteBookReturns204ThenBookIsGone() throws Exception {
         long bookId = createBook("To Delete");
 
-        HttpResponse<String> response = send(request("/api/books/" + bookId).DELETE().build());
+        HttpResponse<String> response = send(request(LIBRARIAN, "/api/books/" + bookId).DELETE().build());
 
         assertEquals(204, response.statusCode());
         assertEquals(404, get("/api/books/" + bookId).statusCode());
@@ -66,19 +69,19 @@ class LibraryApiTest {
         long bookId = createBook("Borrow Me");
         long memberId = createMember();
 
-        HttpResponse<String> response = borrow(bookId, memberId);
+        HttpResponse<String> response = borrow(STUDENT, bookId, memberId);
 
         assertEquals(201, response.statusCode());
         assertTrue(response.body().matches("(?s).*\"bookId\"\\s*:\\s*" + bookId + "\\b.*"), response.body());
-        assertTrue(get("/api/books/" + bookId).body().matches("(?s).*\"available\"\\s*:\\s*false.*"));
+        assertFalse(Api.isAvailable(bookId));
     }
 
     @Test
     void borrowSameBookTwiceReturns409() throws Exception {
         long bookId = createBook("Popular Book");
-        assertEquals(201, borrow(bookId, createMember()).statusCode());
+        assertEquals(201, borrow(STUDENT, bookId, createMember()).statusCode());
 
-        HttpResponse<String> response = borrow(bookId, createMember());
+        HttpResponse<String> response = borrow(STUDENT, bookId, createMember());
 
         assertEquals(409, response.statusCode());
         assertProblemJson(response, 409);
@@ -88,10 +91,10 @@ class LibraryApiTest {
     void fourthActiveLoanForMemberReturns409() throws Exception {
         long memberId = createMember();
         for (int i = 1; i <= 3; i++) {
-            assertEquals(201, borrow(createBook("Book " + i), memberId).statusCode());
+            assertEquals(201, borrow(STUDENT, createBook("Book " + i), memberId).statusCode());
         }
 
-        HttpResponse<String> response = borrow(createBook("Book 4"), memberId);
+        HttpResponse<String> response = borrow(STUDENT, createBook("Book 4"), memberId);
 
         assertEquals(409, response.statusCode());
         assertProblemJson(response, 409);
@@ -100,67 +103,12 @@ class LibraryApiTest {
     @Test
     void returnLoanReturns200AndBookIsAvailableAgain() throws Exception {
         long bookId = createBook("Return Me");
-        long loanId = idOf(borrow(bookId, createMember()).body());
+        long loanId = idOf(borrow(STUDENT, bookId, createMember()).body());
 
-        HttpResponse<String> response = post("/api/loans/" + loanId + "/return", null);
+        HttpResponse<String> response = post(STUDENT, "/api/loans/" + loanId + "/return", null);
 
         assertEquals(200, response.statusCode());
         assertTrue(response.body().matches("(?s).*\"returnedAt\"\\s*:\\s*\"[^\"]+\".*"), response.body());
-        assertTrue(get("/api/books/" + bookId).body().matches("(?s).*\"available\"\\s*:\\s*true.*"));
-    }
-
-    private static long createBook(String title) throws Exception {
-        HttpResponse<String> response = post("/api/books",
-                "{\"title\":\"" + title + "\",\"author\":\"Test Author\",\"isbn\":\"9780000000000\"}");
-        assertEquals(201, response.statusCode(), response.body());
-        return idOf(response.body());
-    }
-
-    private static long createMember() throws Exception {
-        HttpResponse<String> response = post("/api/members",
-                "{\"name\":\"Test Member\",\"email\":\"member" + System.nanoTime() + "@campus.edu\"}");
-        assertEquals(201, response.statusCode(), response.body());
-        return idOf(response.body());
-    }
-
-    private static HttpResponse<String> borrow(long bookId, long memberId) throws Exception {
-        return post("/api/loans", "{\"bookId\":" + bookId + ",\"memberId\":" + memberId + "}");
-    }
-
-    private static void assertProblemJson(HttpResponse<String> response, int status) {
-        String contentType = response.headers().firstValue("Content-Type").orElse("");
-        assertTrue(contentType.startsWith("application/problem+json"), "Content-Type was: " + contentType);
-        String body = response.body();
-        assertTrue(body.matches("(?s).*\"type\"\\s*:\\s*\"[^\"]+\".*"), "Body was: " + body);
-        assertTrue(body.matches("(?s).*\"title\"\\s*:\\s*\"[^\"]+\".*"), "Body was: " + body);
-        assertTrue(body.matches("(?s).*\"status\"\\s*:\\s*" + status + "\\b.*"), "Body was: " + body);
-    }
-
-    private static long idOf(String json) {
-        Matcher matcher = ID.matcher(json);
-        assertTrue(matcher.find(), "No id in: " + json);
-        return Long.parseLong(matcher.group(1));
-    }
-
-    private static HttpRequest.Builder request(String path) {
-        return HttpRequest.newBuilder(URI.create(BASE + path)).header("Accept", "application/json");
-    }
-
-    private static HttpResponse<String> get(String path) throws Exception {
-        return send(request(path).GET().build());
-    }
-
-    private static HttpResponse<String> post(String path, String json) throws Exception {
-        HttpRequest.Builder builder = request(path);
-        if (json == null) {
-            builder.POST(HttpRequest.BodyPublishers.noBody());
-        } else {
-            builder.header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json));
-        }
-        return send(builder.build());
-    }
-
-    private static HttpResponse<String> send(HttpRequest request) throws Exception {
-        return CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
+        assertTrue(Api.isAvailable(bookId));
     }
 }

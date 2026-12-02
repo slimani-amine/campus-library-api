@@ -38,7 +38,7 @@ public class LoanResource {
     @Consumes(MediaType.APPLICATION_JSON)
     public Response borrow(@NotNull @Valid NewLoan request, @Context UriInfo uriInfo) {
         Loan loan = service.borrow(request.bookId(), request.memberId());
-        URI location = uriInfo.getAbsolutePathBuilder().path(String.valueOf(loan.id())).build();
+        URI location = uriInfo.getAbsolutePathBuilder().path(String.valueOf(loan.getId())).build();
         return Response.created(location).entity(loan).build();
     }
 

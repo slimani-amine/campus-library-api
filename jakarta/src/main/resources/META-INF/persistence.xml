@@ -1,0 +1,9 @@
+<persistence xmlns="https://jakarta.ee/xml/ns/persistence" version="3.2">
+  <persistence-unit name="library" transaction-type="JTA">
+    <jta-data-source>java:jboss/datasources/LibraryDS</jta-data-source>
+    <properties>
+      <!-- Lab only: every deployment drops and recreates the tables (see README, Lab 3 answers) -->
+      <property name="jakarta.persistence.schema-generation.database.action" value="drop-and-create"/>
+    </properties>
+  </persistence-unit>
+</persistence>
