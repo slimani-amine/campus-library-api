@@ -3,3 +3,8 @@ services:
     build: ./jakarta
     ports:
       - "8080:8080"
+
+  library-dotnet:
+    build: ./dotnet
+    ports:
+      - "8081:8080"

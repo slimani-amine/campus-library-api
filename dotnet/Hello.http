@@ -1,0 +1,55 @@
+@base = http://localhost:8081/api
+
+### List books
+GET {{base}}/books
+
+### Create a book (201 + Location)
+POST {{base}}/books
+Content-Type: application/json
+
+{ "title": "Clean Code", "author": "Robert C. Martin", "isbn": "9780132350884" }
+
+### Get it
+GET {{base}}/books/1
+
+### Unknown book (404, problem+json)
+GET {{base}}/books/999
+
+### Blank title and bad ISBN (400, problem+json with errors)
+POST {{base}}/books
+Content-Type: application/json
+
+{ "title": " ", "author": "Nobody", "isbn": "123" }
+
+### Broken JSON (400, problem+json)
+POST {{base}}/books
+Content-Type: application/json
+
+{ "title":
+
+### Create a member
+POST {{base}}/members
+Content-Type: application/json
+
+{ "name": "Amine", "email": "amine@campus.edu" }
+
+### Borrow the book (201)
+POST {{base}}/loans
+Content-Type: application/json
+
+{ "bookId": 1, "memberId": 1 }
+
+### Borrow it again (409)
+POST {{base}}/loans
+Content-Type: application/json
+
+{ "bookId": 1, "memberId": 1 }
+
+### Return it (200)
+POST {{base}}/loans/1/return
+
+### Delete the book (204)
+DELETE {{base}}/books/1
+
+### OpenAPI document (Development only)
+GET http://localhost:8081/openapi/v1.json
