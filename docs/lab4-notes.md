@@ -91,6 +91,36 @@ has the same five fields as the Jakarta record. The difference I saw is `isbn`, 
 
 I did not change `LibraryApiTest.java`.
 
+## Solo checkpoint A
+
+The three lifetimes:
+
+- **Singleton**: one instance for the whole application.
+- **Scoped**: one instance per HTTP request.
+- **Transient**: a new instance every time it is asked for.
+
+The stores are singletons because they are the data of the application, and every request has
+to see the same books. `LoanService` is scoped because it works for one request and keeps
+nothing after it.
+
+The rule in one sentence: a singleton must not depend on a scoped service.
+
+The correlation id is the same idea as the `@Logged` interceptor of Lab 2: code that runs around
+the real work and that the service does not know about.
+
+## Solo checkpoint B
+
+**What `[property: Required]` fixes.** On a positional record, a plain `[Required]` goes on the
+constructor parameter. The validation reads the properties, so it would see nothing. `property:`
+puts the attribute on the generated property.
+
+**What `AddProblemDetails()` and `IExceptionHandler` replace.** The `ExceptionMapper` classes of
+Lab 2 and the `ProblemDetail` record I wrote there to get the problem+json body.
+
+**One thing the contract run proved that xUnit could not.** That the .NET service answers the
+same JSON as the other implementation over real HTTP: same names, same status codes, same
+problem fields. My xUnit tests only prove that the service agrees with itself.
+
 ## Contract differences found by the bridge
 
 The first run of the JUnit suite against .NET was 7 of 8 (`docs/lab4-junit-first-run.txt`). The
@@ -112,8 +142,8 @@ with curl and reading the answers side by side.
 Things that were the same without any work: camelCase names, the `type` URLs and the `title` of
 404, 409, 405 and 415, and `returnedAt: null` on an active loan.
 
-The contract with these points is `docs/api-contract.md` (v1.1). `docs/api-contract.pdf` is still
-the v1 export.
+The contract with these points is `docs/api-contract.md` (v1.1), exported again as
+`docs/api-contract.pdf`.
 
 ## Mapping table, Jakarta to .NET
 

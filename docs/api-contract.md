@@ -89,10 +89,12 @@ Every 4xx response has `Content-Type: application/problem+json` and this body:
 | 409    | `https://tools.ietf.org/html/rfc9110#section-15.5.10`  | `Conflict`    |
 
 `type`, `title` and `status` are always present. `detail` is a human-readable sentence.
+
 *(v1.1)* `detail` is optional: .NET leaves it out for a plain "not found" on `/api/books/{id}`.
 A problem body can also carry extra members (RFC 9457 allows them), for example the `traceId`
 that .NET adds. The `Content-Type` can have a parameter such as `; charset=utf-8`, so clients
 compare only the media type.
+
 Validation failures (400) also carry an `errors` list, one entry per invalid field:
 
 ```json
