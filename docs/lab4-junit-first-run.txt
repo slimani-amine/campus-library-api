@@ -1,0 +1,7 @@
+[ERROR] Tests run: 8, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.221 s <<< FAILURE! -- in edu.campus.library.LibraryApiTest
+[ERROR] edu.campus.library.LibraryApiTest.blankTitleReturns400WithProblemDetails -- Time elapsed: 0.006 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Body was: {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"Title":["The Title field is required."]},"traceId":"00-71be73872fe62e5c9d71675d833a9157-21581b5818afb08b-00"} ==> expected: <true> but was: <false>
+	at edu.campus.library.LibraryApiTest.blankTitleReturns400WithProblemDetails(LibraryApiTest.java:42)
+[ERROR]   LibraryApiTest.blankTitleReturns400WithProblemDetails:42 Body was: {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"One or more validation errors occurred.","status":400,"errors":{"Title":["The Title field is required."]},"traceId":"00-71be73872fe62e5c9d71675d833a9157-21581b5818afb08b-00"} ==> expected: <true> but was: <false>
+[ERROR] Tests run: 8, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

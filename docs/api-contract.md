@@ -1,7 +1,10 @@
-# Campus Library API — Contract v1
+# Campus Library API — Contract v1.1
 
 This contract is shared by the Jakarta EE implementation (Lab 2) and the .NET rebuild.
 Both must behave exactly the same. Base path: `/api`. All bodies are JSON.
+
+v1.1 (Lab 4) does not change any endpoint. It only makes clear a few points where the two
+implementations answered differently and both answers were acceptable. They are marked *(v1.1)*.
 
 ## Endpoints
 
@@ -17,8 +20,9 @@ Both must behave exactly the same. Base path: `/api`. All bodies are JSON.
 | POST   | `/api/loans`              | 201 Loan + `Location`    | 400, 404, 409 |
 | POST   | `/api/loans/{id}/return`  | 200 Loan                 | 404, 409      |
 
-`Location` is the absolute URL of the new resource, for example
-`http://localhost:8080/api/books/7`.
+`Location` points to the new resource and ends with its path, for example `/api/books/7`.
+*(v1.1)* It can be absolute (`http://localhost:8080/api/books/7`, Jakarta) or relative
+(`/api/books/7`, .NET). HTTP allows both, so a client must resolve it against the request URL.
 
 ## Resources
 
@@ -41,6 +45,14 @@ Loan   { id, bookId, memberId, loanedAt, returnedAt }
 | `memberId`   | integer              | Required                                       |
 | `loanedAt`   | string (ISO-8601 UTC)| Set by the server when the loan is created     |
 | `returnedAt` | string or `null`     | `null` while the loan is active                |
+
+*(v1.1)* Notes on the JSON:
+
+- JSON names are camelCase. The order of the fields in an object does not matter.
+- A book without ISBN can come back with `"isbn": null` (.NET) or without the `isbn` field
+  (Jakarta). Clients must treat both the same. `returnedAt` is always present.
+- Dates are ISO-8601 in UTC and end with `Z`, for example `2026-12-21T09:09:43.321210Z`. The
+  number of digits after the seconds is not fixed (Jakarta sends 6, .NET sends 7).
 
 Request bodies:
 
@@ -77,6 +89,10 @@ Every 4xx response has `Content-Type: application/problem+json` and this body:
 | 409    | `https://tools.ietf.org/html/rfc9110#section-15.5.10`  | `Conflict`    |
 
 `type`, `title` and `status` are always present. `detail` is a human-readable sentence.
+*(v1.1)* `detail` is optional: .NET leaves it out for a plain "not found" on `/api/books/{id}`.
+A problem body can also carry extra members (RFC 9457 allows them), for example the `traceId`
+that .NET adds. The `Content-Type` can have a parameter such as `; charset=utf-8`, so clients
+compare only the media type.
 Validation failures (400) also carry an `errors` list, one entry per invalid field:
 
 ```json

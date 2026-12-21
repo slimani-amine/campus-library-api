@@ -1,4 +1,4 @@
-# Campus Library API (Lab 2, Jakarta EE 11)
+# Campus Library API (Lab 2 on Jakarta EE 11, Lab 4 on ASP.NET Core 10)
 
 A small REST API for a campus library: books, members and loans. Everything is kept
 in memory, so the data is gone when the server restarts.
@@ -155,3 +155,43 @@ loans?) and then **acts** (saves the book as unavailable, saves the loan). Nothi
 requests from running at the same time: both can pass the checks before either one saves,
 so one book gets two loans, or a member gets a fourth. This is a *check-then-act* race. It is
 left in on purpose; Lab 3 fixes it with transactions.
+
+## Lab 4: the same API on ASP.NET Core 10
+
+`dotnet/` is the same contract again, written with minimal APIs on .NET 10. `dotnet.tests/` has
+the same 8 scenarios in xUnit. The notes, the Jakarta to .NET mapping table and the list of
+contract differences are in `docs/lab4-notes.md`.
+
+```text
+dotnet/
+├── Program.cs        services, middleware, endpoints
+├── Domain/           records: Book, Member, Loan, NewBook, NewMember, NewLoan
+├── Services/         stores (in memory), LoanService, exception handlers
+├── Endpoints/        one static class per resource (MapBooks, MapMembers, MapLoans)
+├── Hello.http        manual calls
+└── Dockerfile
+dotnet.tests/
+└── LibraryApiTests.cs
+```
+
+Run it (Visual Studio: open `library-dotnet.sln`, profile `http`, port 8081), or from a terminal:
+
+```bash
+dotnet run --project dotnet --launch-profile http
+dotnet test dotnet.tests
+```
+
+With Docker, next to the Jakarta service:
+
+```bash
+docker compose up -d --build library-dotnet
+curl http://localhost:8081/api/books
+```
+
+The Lab 2 JUnit suite, unchanged, against both:
+
+```bash
+cd jakarta
+mvn test -Dapi.base=http://localhost:8080
+mvn test -Dapi.base=http://localhost:8081
+```
